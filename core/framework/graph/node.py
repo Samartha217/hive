@@ -385,15 +385,21 @@ Provide a concise, clear summary that a human can quickly understand. Focus on t
             summary = message.content[0].text.strip()
             return f"✓ {summary}"
 
-        except Exception:
-            # Fallback on error
-            parts = [f"✓ Completed with {len(self.output)} outputs:"]
-            for key, value in list(self.output.items())[:3]:
-                value_str = str(value)[:80]
-                if len(str(value)) > 80:
-                    value_str += "..."
-                parts.append(f"  • {key}: {value_str}")
-            return "\n".join(parts)
+        except (KeyError, IndexError) as e:
+            # API response structure unexpected
+            logger.debug(f"LLM response parsing failed: {e}")
+        except Exception as e:
+            # Fallback on any other error (API errors, network issues, etc.)
+            logger.debug(f"LLM summarization failed, using fallback: {e}")
+
+        # Fallback on error
+        parts = [f"✓ Completed with {len(self.output)} outputs:"]
+        for key, value in list(self.output.items())[:3]:
+            value_str = str(value)[:80]
+            if len(str(value)) > 80:
+                value_str += "..."
+            parts.append(f"  • {key}: {value_str}")
+        return "\n".join(parts)
 
 
 class NodeProtocol(ABC):

@@ -5,9 +5,12 @@ This module defines the formal structure for pause/resume interactions
 where agents need to gather input from humans.
 """
 
+import logging
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class HITLInputType(str, Enum):
@@ -207,7 +210,17 @@ Example format:
                 parsed = json.loads(json_match.group())
                 response.answers = parsed
 
-        except Exception:
+        except json.JSONDecodeError as e:
+            logger.debug(f"Failed to parse LLM response as JSON: {e}")
+            # Fallback: use raw input for first question
+            if request.questions:
+                response.answers[request.questions[0].id] = raw_input
+        except (KeyError, IndexError) as e:
+            logger.debug(f"LLM response structure unexpected: {e}")
+            if request.questions:
+                response.answers[request.questions[0].id] = raw_input
+        except Exception as e:
+            logger.warning(f"Unexpected error parsing HITL response: {e}")
             # Fallback: use raw input for first question
             if request.questions:
                 response.answers[request.questions[0].id] = raw_input

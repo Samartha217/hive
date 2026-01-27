@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 from framework.llm.provider import LLMProvider
 from framework.runner.protocol import (
@@ -476,8 +479,12 @@ Respond with JSON only:
                         confidence=0.8,
                         should_parallelize=data.get("parallel", False),
                     )
-        except Exception:
-            pass
+        except json.JSONDecodeError as e:
+            logger.debug(f"Failed to parse routing response as JSON: {e}")
+        except (KeyError, IndexError) as e:
+            logger.debug(f"Routing response structure unexpected: {e}")
+        except Exception as e:
+            logger.warning(f"Unexpected error in LLM routing: {e}")
 
         # Fallback: use highest confidence
         return RoutingDecision(

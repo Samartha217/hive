@@ -1,10 +1,13 @@
 """Agent Runner - loads and runs exported agents."""
 
 import json
+import logging
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Any
+
+logger = logging.getLogger(__name__)
 
 from framework.graph import Goal
 from framework.graph.edge import GraphSpec, EdgeSpec, EdgeCondition, AsyncEntryPointSpec
@@ -940,10 +943,14 @@ Respond with JSON only:
                     reasoning=data.get("reasoning", ""),
                     estimated_steps=data.get("estimated_steps"),
                 )
-        except Exception:
-            # Fall back to keyword matching on error
-            pass
+        except json.JSONDecodeError as e:
+            logger.debug(f"Failed to parse capability response as JSON: {e}")
+        except (KeyError, IndexError, ValueError) as e:
+            logger.debug(f"Capability response structure unexpected: {e}")
+        except Exception as e:
+            logger.warning(f"Unexpected error in LLM capability check: {e}")
 
+        # Fall back to keyword matching on error
         return self._keyword_capability_check(request)
 
     def _keyword_capability_check(self, request: dict) -> "CapabilityResponse":

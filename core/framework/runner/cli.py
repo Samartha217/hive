@@ -3,8 +3,11 @@
 import argparse
 import asyncio
 import json
+import logging
 import sys
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def register_commands(subparsers: argparse._SubParsersAction) -> None:
@@ -649,13 +652,19 @@ Output ONLY valid JSON, no explanation:"""
         json_str = json_str.strip()
 
         return json.loads(json_str)
-    except Exception:
-        # Fallback: try to infer the main field
-        if len(input_keys) == 1:
-            return {input_keys[0]: user_input}
-        else:
-            # Put it in the first field as fallback
-            return {input_keys[0]: user_input}
+    except json.JSONDecodeError as e:
+        logger.debug(f"Failed to parse LLM response as JSON: {e}")
+    except (KeyError, IndexError) as e:
+        logger.debug(f"LLM response structure unexpected: {e}")
+    except Exception as e:
+        logger.warning(f"Unexpected error parsing input: {e}")
+
+    # Fallback: try to infer the main field
+    if len(input_keys) == 1:
+        return {input_keys[0]: user_input}
+    else:
+        # Put it in the first field as fallback
+        return {input_keys[0]: user_input}
 
 
 def cmd_shell(args: argparse.Namespace) -> int:

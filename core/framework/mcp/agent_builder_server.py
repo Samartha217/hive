@@ -159,8 +159,15 @@ def _load_active_session() -> BuildSession | None:
 
         if session_id:
             return _load_session(session_id)
+    except FileNotFoundError:
+        # File was deleted between exists() check and open() - safe to ignore
+        return None
+    except (PermissionError, OSError) as e:
+        logger.warning(f"Failed to load active session due to OS error: {e}")
+    except json.JSONDecodeError as e:
+        logger.warning(f"Failed to parse active session file: {e}")
     except Exception as e:
-        logger.warning(f"Failed to load active session: {e}")
+        logger.error(f"Unexpected error loading active session: {e}")
 
     return None
 
@@ -216,8 +223,12 @@ def list_sessions() -> str:
                         "edge_count": len(data.get("edges", [])),
                         "has_goal": data.get("goal") is not None,
                     })
-            except Exception as e:
+            except json.JSONDecodeError as e:
                 logger.warning(f"Skipping corrupted session file {session_file}: {e}")
+            except (PermissionError, OSError) as e:
+                logger.warning(f"Cannot read session file {session_file}: {e}")
+            except KeyError as e:
+                logger.warning(f"Session file {session_file} missing required field: {e}")
 
     # Check which session is currently active
     active_id = None
@@ -225,7 +236,10 @@ def list_sessions() -> str:
         try:
             with open(ACTIVE_SESSION_FILE, "r") as f:
                 active_id = f.read().strip()
-        except Exception as e:
+        except FileNotFoundError:
+            # File was deleted between exists() check and open() - safe to ignore
+            pass
+        except (PermissionError, OSError) as e:
             logger.warning(f"Failed to read active session file: {e}")
 
     return json.dumps({
